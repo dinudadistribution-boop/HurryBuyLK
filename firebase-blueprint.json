@@ -1,0 +1,351 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Public storefront product catalog item. Never contains private supplier URLs or PII.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Product display title"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Product category label"
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Stock keeping unit code"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Product description for customers"
+        },
+        "price": {
+          "type": "number",
+          "description": "Selling price in LKR"
+        },
+        "compareAtPrice": {
+          "type": "number",
+          "description": "Optional original price before discount in LKR"
+        },
+        "stock": {
+          "type": "integer",
+          "description": "Available inventory quantity"
+        },
+        "images": {
+          "type": "array",
+          "description": "Bounded list of up to 8 product image URLs"
+        },
+        "accentTone": {
+          "type": "string",
+          "enum": ["amber", "sky", "slate", "emerald", "indigo"],
+          "description": "Studio card fallback tone when no image URL is set"
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the product appears in the featured highlight section"
+        },
+        "specs": {
+          "type": "string",
+          "maxLength": 800,
+          "description": "Key specifications summary"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last updated timestamp"
+        }
+      },
+      "required": ["name", "category", "sku", "description", "price", "stock", "images", "accentTone", "featured", "createdAt", "updatedAt"]
+    },
+    "ProductPrivate": {
+      "title": "ProductPrivate",
+      "description": "Owner-only private sourcing details including supplier link and wholesale cost.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Matching public product document ID"
+        },
+        "supplierLink": {
+          "type": "string",
+          "maxLength": 1024,
+          "description": "Private URL where the owner sources this product"
+        },
+        "supplierName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Private supplier or marketplace label"
+        },
+        "supplierCost": {
+          "type": "number",
+          "description": "Private wholesale cost in LKR"
+        },
+        "privateNote": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Private sourcing or fulfillment note"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last updated timestamp"
+        }
+      },
+      "required": ["productId", "supplierLink", "supplierName", "supplierCost", "privateNote", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer purchase order containing shipping PII, itemized cost breakdown, and payment status.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Human-readable order code"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Recipient full name"
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "description": "Recipient contact phone number"
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional recipient email address"
+        },
+        "shippingAddress": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400,
+          "description": "Street delivery address"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Delivery city or town"
+        },
+        "postalCode": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional postal code"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional delivery instructions"
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of up to 25 purchased line items"
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Sum of line item prices before delivery"
+        },
+        "deliveryFee": {
+          "type": "number",
+          "description": "Delivery fee applied in LKR"
+        },
+        "total": {
+          "type": "number",
+          "description": "Final payable order total in LKR"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["COD", "BANK_TRANSFER"],
+          "description": "Selected payment method"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Pending (COD)", "Awaiting Transfer", "Paid", "Refunded"],
+          "description": "Current payment status"
+        },
+        "orderStatus": {
+          "type": "string",
+          "enum": ["Pending", "Confirmed", "Packing", "Shipped", "Delivered", "Cancelled"],
+          "description": "Current fulfillment status"
+        },
+        "transferReference": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional bank transfer reference note"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last updated timestamp"
+        }
+      },
+      "required": ["orderNumber", "customerName", "customerPhone", "customerEmail", "shippingAddress", "city", "postalCode", "notes", "items", "subtotal", "deliveryFee", "total", "paymentMethod", "paymentStatus", "orderStatus", "transferReference", "createdAt", "updatedAt"]
+    },
+    "AdminNotification": {
+      "title": "AdminNotification",
+      "description": "Owner-only real-time order notification enriched with private supplier links in the admin console.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Associated order document ID"
+        },
+        "orderNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "description": "Human-readable order code"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Recipient full name"
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "description": "Recipient contact phone"
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional recipient email"
+        },
+        "shippingAddress": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400,
+          "description": "Recipient delivery address"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Delivery city"
+        },
+        "items": {
+          "type": "array",
+          "description": "Purchased line items used to resolve private supplier links"
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Order subtotal in LKR"
+        },
+        "deliveryFee": {
+          "type": "number",
+          "description": "Delivery fee in LKR"
+        },
+        "total": {
+          "type": "number",
+          "description": "Final order total in LKR"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["COD", "BANK_TRANSFER"],
+          "description": "Payment method selected by customer"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["Pending (COD)", "Awaiting Transfer", "Paid", "Refunded"],
+          "description": "Payment verification status"
+        },
+        "isRead": {
+          "type": "boolean",
+          "description": "Whether the admin has reviewed this alert"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": ["orderId", "orderNumber", "customerName", "customerPhone", "customerEmail", "shippingAddress", "city", "items", "subtotal", "deliveryFee", "total", "paymentMethod", "paymentStatus", "isRead", "createdAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Public non-PII storefront configuration such as delivery fee and transfer contact.",
+      "type": "object",
+      "properties": {
+        "deliveryFee": {
+          "type": "number",
+          "description": "Standard island-wide delivery fee in LKR"
+        },
+        "freeDeliveryThreshold": {
+          "type": "number",
+          "description": "Order subtotal for free delivery in LKR"
+        },
+        "transferPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24,
+          "description": "Phone number customers contact for bank transfers"
+        },
+        "bankInstructions": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Short guidance displayed on checkout for bank transfer orders"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last updated timestamp"
+        }
+      },
+      "required": ["deliveryFee", "freeDeliveryThreshold", "transferPhone", "bankInstructions", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public storefront catalog items without private supplier sourcing links."
+    },
+    "/productPrivate/{productId}": {
+      "schema": { "$ref": "#/entities/ProductPrivate" },
+      "description": "Admin-only private supplier sourcing links, supplier names, wholesale costs, and notes."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer purchase orders with PII, shipping address, itemized cost breakdown, and payment status."
+    },
+    "/adminNotifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AdminNotification" },
+      "description": "Admin-only order notifications linked atomically to created orders."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Public store settings including delivery fee and transfer contact phone number."
+    }
+  }
+}

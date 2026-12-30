@@ -1,0 +1,339 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default Deny All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Reusable Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'dinudadistribution@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidNumber(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function isValidImageList(imgs) {
+      return imgs is list
+        && imgs.size() <= 8
+        && (imgs.size() == 0 || (
+          imgs[0] is string
+          && imgs[0].size() <= 200000
+          && (
+            imgs[0].matches('^https?://.*')
+            || imgs[0].matches('^/assets/.*')
+            || imgs[0].matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+          )
+        ));
+    }
+
+    function isValidOrderItems(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 25
+        && items[0] is map
+        && items[0].keys().hasAll(['productId', 'name', 'quantity', 'unitPrice', 'lineTotal'])
+        && items[0].keys().hasOnly(['productId', 'name', 'sku', 'image', 'quantity', 'unitPrice', 'lineTotal'])
+        && items[0].productId is string && items[0].productId.size() <= 128
+        && items[0].name is string && items[0].name.size() <= 140
+        && items[0].quantity is int && items[0].quantity >= 1 && items[0].quantity <= 999
+        && isValidNumber(items[0].unitPrice, 0, 100000000)
+        && isValidNumber(items[0].lineTotal, 0, 100000000)
+        && items[0].lineTotal >= (items[0].unitPrice * items[0].quantity) - 0.01
+        && items[0].lineTotal <= (items[0].unitPrice * items[0].quantity) + 0.01;
+    }
+
+    function isValidTotalMath(subtotal, deliveryFee, total) {
+      return total >= (subtotal + deliveryFee) - 0.01
+        && total <= (subtotal + deliveryFee) + 0.01;
+    }
+
+    // Validation Blueprint: Public Product
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'sku', 'description', 'price', 'stock',
+          'images', 'accentTone', 'featured', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'category', 'sku', 'description', 'price', 'compareAtPrice',
+          'stock', 'images', 'accentTone', 'featured', 'specs', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40
+        && data.description is string && data.description.size() <= 2000
+        && isValidNumber(data.price, 0, 100000000)
+        && (!('compareAtPrice' in data) || isValidNumber(data.compareAtPrice, 0, 100000000))
+        && data.stock is int && data.stock >= 0 && data.stock <= 1000000
+        && isValidImageList(data.images)
+        && data.accentTone in ['amber', 'sky', 'slate', 'emerald', 'indigo']
+        && data.featured is bool
+        && (!('specs' in data) || (data.specs is string && data.specs.size() <= 800))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Private Supplier Details (Admin Only)
+    function isValidProductPrivate(data, productId) {
+      return data.keys().hasAll([
+          'productId', 'supplierLink', 'supplierName', 'supplierCost', 'privateNote', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'productId', 'supplierLink', 'supplierName', 'supplierCost', 'privateNote', 'updatedAt'
+        ])
+        && data.productId is string && data.productId == productId
+        && data.supplierLink is string && data.supplierLink.size() <= 1024
+        && data.supplierName is string && data.supplierName.size() <= 120
+        && isValidNumber(data.supplierCost, 0, 100000000)
+        && data.privateNote is string && data.privateNote.size() <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Customer Order
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'customerName', 'customerPhone', 'customerEmail',
+          'shippingAddress', 'city', 'postalCode', 'notes', 'items',
+          'subtotal', 'deliveryFee', 'total', 'paymentMethod',
+          'paymentStatus', 'orderStatus', 'transferReference', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'orderNumber', 'customerName', 'customerPhone', 'customerEmail',
+          'shippingAddress', 'city', 'postalCode', 'notes', 'items',
+          'subtotal', 'deliveryFee', 'total', 'paymentMethod',
+          'paymentStatus', 'orderStatus', 'transferReference', 'createdAt', 'updatedAt'
+        ])
+        && (!('userId' in data) || (data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128))
+        && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 32
+        && data.orderNumber.matches('^[A-Z0-9\\-]+$')
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.matches('^[0-9]{10}$')
+        && data.customerEmail is string && data.customerEmail.size() <= 160
+        && data.shippingAddress is string && data.shippingAddress.size() >= 5 && data.shippingAddress.size() <= 400
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.postalCode is string && data.postalCode.size() <= 20
+        && data.notes is string && data.notes.size() <= 500
+        && isValidOrderItems(data.items)
+        && isValidNumber(data.subtotal, 0, 100000000)
+        && isValidNumber(data.deliveryFee, 0, 1000000)
+        && isValidNumber(data.total, 0, 101000000)
+        && isValidTotalMath(data.subtotal, data.deliveryFee, data.total)
+        && data.paymentMethod in ['COD', 'BANK_TRANSFER']
+        && data.paymentStatus in ['Pending (COD)', 'Awaiting Transfer', 'Paid', 'Refunded']
+        && data.orderStatus in ['Pending', 'Confirmed', 'Packing', 'Shipped', 'Delivered', 'Cancelled']
+        && data.transferReference is string && data.transferReference.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Admin Order Notification
+    function isValidAdminNotification(data) {
+      return data.keys().hasAll([
+          'orderId', 'orderNumber', 'customerName', 'customerPhone', 'customerEmail',
+          'shippingAddress', 'city', 'items', 'subtotal', 'deliveryFee', 'total',
+          'paymentMethod', 'paymentStatus', 'isRead', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'orderNumber', 'customerName', 'customerPhone', 'customerEmail',
+          'shippingAddress', 'city', 'items', 'subtotal', 'deliveryFee', 'total',
+          'paymentMethod', 'paymentStatus', 'isRead', 'createdAt'
+        ])
+        && isValidId(data.orderId)
+        && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 32
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.matches('^[0-9]{10}$')
+        && data.customerEmail is string && data.customerEmail.size() <= 160
+        && data.shippingAddress is string && data.shippingAddress.size() >= 5 && data.shippingAddress.size() <= 400
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && isValidOrderItems(data.items)
+        && isValidNumber(data.subtotal, 0, 100000000)
+        && isValidNumber(data.deliveryFee, 0, 1000000)
+        && isValidNumber(data.total, 0, 101000000)
+        && isValidTotalMath(data.subtotal, data.deliveryFee, data.total)
+        && data.paymentMethod in ['COD', 'BANK_TRANSFER']
+        && data.paymentStatus in ['Pending (COD)', 'Awaiting Transfer', 'Paid', 'Refunded']
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: Store Settings
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'deliveryFee', 'freeDeliveryThreshold', 'transferPhone', 'bankInstructions', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'deliveryFee', 'freeDeliveryThreshold', 'transferPhone', 'bankInstructions', 'updatedAt'
+        ])
+        && isValidNumber(data.deliveryFee, 0, 100000)
+        && isValidNumber(data.freeDeliveryThreshold, 0, 10000000)
+        && data.transferPhone is string && data.transferPhone.matches('^[0-9]{10}$')
+        && data.bankInstructions is string && data.bankInstructions.size() <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    // Connection Probe (Startup Health Check)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Public Storefront Products (No Supplier Links, No PII)
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Verified admin can update all mutable catalog fields
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'sku', 'description', 'price', 'compareAtPrice',
+            'stock', 'images', 'accentTone', 'featured', 'specs', 'updatedAt'
+          ]))
+          ||
+          // Tier 2: Signed-in verified customer checkout inventory decrement only
+          (
+            isSignedIn()
+            && request.auth.token.email_verified == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt'])
+            && incoming().stock >= 0
+            && incoming().stock < existing().stock
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Owner-Only Private Supplier Links & Wholesale Cost (Split Collection Isolation)
+    match /productPrivate/{productId} {
+      allow get: if isAdmin() && isValidId(productId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProductPrivate(incoming(), productId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProductPrivate(incoming(), productId)
+        && incoming().productId == existing().productId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'supplierLink', 'supplierName', 'supplierCost', 'privateNote', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Customer Orders (PII Protected — Admin Read Only, Signed-In Customer Create)
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().orderStatus == 'Pending'
+        && (
+          (incoming().paymentMethod == 'COD' && incoming().paymentStatus == 'Pending (COD)') ||
+          (incoming().paymentMethod == 'BANK_TRANSFER' && incoming().paymentStatus == 'Awaiting Transfer')
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'paymentStatus', 'orderStatus', 'transferReference', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Admin Notifications (PII Protected — Linked Atomically to Order via existsAfter)
+    match /adminNotifications/{notificationId} {
+      allow get: if isAdmin() && isValidId(notificationId);
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && request.auth.token.email_verified == true
+        && isValidId(notificationId)
+        && isValidAdminNotification(incoming())
+        && incoming().isRead == false
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId))
+        && (
+          (incoming().paymentMethod == 'COD' && incoming().paymentStatus == 'Pending (COD)') ||
+          (incoming().paymentMethod == 'BANK_TRANSFER' && incoming().paymentStatus == 'Awaiting Transfer')
+        );
+
+      allow update: if isAdmin()
+        && isValidId(notificationId)
+        && isValidAdminNotification(incoming())
+        && incoming().orderId == existing().orderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'isRead', 'paymentStatus'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    // Public Non-PII Store Settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'deliveryFee', 'freeDeliveryThreshold', 'transferPhone', 'bankInstructions', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+  }
+}

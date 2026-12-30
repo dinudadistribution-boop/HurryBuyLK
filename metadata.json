@@ -1,0 +1,6 @@
+{
+  "name": "HurryBuy LK",
+  "description": "We sell, We build — Curated electronics, custom builds, and everyday essentials across Sri Lanka with Cash on Delivery and Bank Transfer checkout.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
